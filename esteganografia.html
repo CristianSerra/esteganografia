@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<!--
+   integrantes: 
+        Christian Roberto Sousa Paixao	RA: 2161392323039
+        Cristian Serra Vieira Pinto		RA: 2161392323001
+        Luan Gabriel Solano de Aquino	RA: 2161392323038
+        Robson José Mansano 			RA: 2161392323005
+   Descrição do problema: Trata-se de um utilitário baseado na técnica de esteganografia digital, onde o usuario digita uma ou mais palavras que ele queira tornar oculto
+   dentro de uma imagem também escolhida por ele. O utilitário possui as duas funcionalidades, gravar a mensagem oculta em uma imagem e ler uma mensagem a partir de uma imagem
+   Requisitos: A imagem deve estar no formato BMP 24bits
+   Breve descrição das Variáveis usadas:
+        nomearquivo   - conterá o nome do arquivo escolhido pelo usuário
+        response      - aponta para o elemento textarea na página html com Id("response") - área usada para exibir a mensagem codificada para binário
+        txtsecreta    - aponta para o elemento textarea na página html com Id("txtsecreta") - área usada para exibir a mensagem resgatada a partir da imagem
+        leitura       - aponta para o elemento textarea na página html com Id("arquivo") - é o elemento usado para a escolha do arquivo original, ou seja, antes da inserção da msg oculta
+        leitura2      - aponta para o elemento textarea na página html com Id("arquivo2") - é o elemento usado para a escolha do arquivo destino, ou seja, conterá a msg oculta
+        dados/dados2  - variáveis auxiliares que receberão o conteúdo dos arquivos BMP já convertidos em Uint8Array
+        offset        - é o offset inicial valor 64 em decimal, associado aos dados das cores de cada pixel em um arquivo BMP
+        novobmp       - variável auxiliar armazena o conteúdo de uma imagem BMP no formato Int8Array (inteiros 8 bits)
+        tamanho     - conterá o tamanho da mensagem em bytes (este dado é armazenado no offset 53 do arquivo bmp
+        msgsecreta/saidabits  - variáveis auxiliares para guardar o texto a ser copiado para a textarea
+    Breve funcionamento do algoritmo:
+        A ideia é ler uma mensagem de texto digitada pelo usuário, transformar cada caractere ASCII desta mensagem em seu equivalente binário, extrair cada bit obtido neste passo,
+        e inserir 1 bit para cada byte de cor, no caso, "zero" o bit menos significativo de cada byte, e substitui pelos bits obtidos a partir da mensagem.
+        Ao final, eu gravo os dados finais em um novo arquivo chamado blob.bmp, este arquivo é uma cópia do BMP original, mas com a msg oculta inserida por este processo
+        Como o formato BMP 24bits possui 8 bits de profundidade para cada elemento de cor R (red), G (green) e B (blue), a perda/adulteração do bit menos significativo de cada byte 
+        é imperceptível aos olhos humanos, além disso, o tamanho original e final não é alterado usando este processo
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <style>
+        section {
+            text-align: center;
+            background-color: rgb(185, 180, 100);
+            width:50%;
+        }
+    </style>
+</head>
+<body>
+    <section>
+        <h1>Esteganografia</h1>
+        <p>
+            é a prática de ocultar informações dentro de outra mensagem ou objeto físico para evitar a detecção.
+            A esteganografia pode ser usada para ocultar praticamente qualquer tipo de conteúdo digital, incluindo texto, imagem, vídeo ou conteúdo de áudio.
+            Esses dados ocultos são extraídos em seu destino.
+        </p><br>
+    </section>
+
+    <section>
+        <p>Insira o texto a esconder: </p>
+        <input type="text" id="palavra"><br>
+        <h2>Escolha uma imagem no formato BMP </h2><br>
+        <input type="file" id="arquivo">
+        <br><br>
+        <textarea style="width:50%; height: 100px;" id="response"></textarea>        
+        <button onclick="grava()">Gravar arquivo</button>
+    </section>
+
+    <br>
+    <br><br>
+    <section>
+        <h2>Escolha uma imagem no formato BMP para ler a mensagem oculta: </h2><br>
+        <input type="file" id="arquivo2">
+        <br><br>
+        <button onclick="secreta()">Encontrar mensagem secreta</button>
+        <textarea style="width:50%; height: 100px;" id="txtsecreta"></textarea>
+    </section>  
+
+    <script>
+        var nomearquivo;
+        var response = document.getElementById("response");
+        var txtsecreta = document.getElementById("txtsecreta");
+        
+        // funcao para conversao em binario
+        function toBinary(integer, withPaddingLength) {
+            let str = integer.toString(2);
+            return str.padStart(withPaddingLength, "0");
+        }
+        // funcao para encontrar a mensagem secreta a partir de uma imagem
+        function secreta() {
+            var offset=64; //offset inicial de dados das cores dos pixels no BMP
+            novobmp = new Int8Array(dados2);
+            var msgsecreta="";
+            var tamanho=novobmp[53];
+            for (aux=0; aux<tamanho; aux++) {
+                letrasecreta=""
+                for (bits=0;bits<8;bits++) {
+                    bitatual=novobmp[offset] & 1;
+                    letrasecreta+=bitatual
+                    offset++;
+                }
+                //encontra o valor ASCII a partir do binário obtido e converte para string
+                msgsecreta+=String.fromCharCode(parseInt(letrasecreta,2));    
+            }
+            txtsecreta.value=msgsecreta;
+        }
+
+        // funcao para inserir o texto dentro da imagem e salvar o resultado em uma nova imagem
+        function grava() {
+            var offset=64; //offset inicial de dados das cores dos pixels no BMP
+            var saidabits="";
+            novobmp = new Int8Array(dados);
+            letras=document.getElementById("palavra").value;
+            tamanho=letras.length;
+            novobmp[53]=parseInt(tamanho); // salva o tamanho da msg no bmp 
+            for (aux=0; aux<tamanho; aux++) {
+                convertida=toBinary(letras.charCodeAt(aux),8);
+                saidabits+=convertida+' ';
+                for (bits=0;bits<8;bits++) {
+                    bitatual=novobmp[offset];
+                    if (convertida[bits]=="0") {
+                        novobit=bitatual & 254
+                        novobmp[offset]=novobit;
+                    } else {
+                        novobit=bitatual | 1
+                        novobmp[offset]=novobit;
+                    }
+                    offset++;
+                }
+            }
+            response.value = saidabits;
+            const linkTag = document.createElement("a")
+            linkTag.download = "blob.bmp"
+            const myCustomBlob = new Blob([novobmp],{ type:"image/bmp" })
+            const url = URL.createObjectURL(myCustomBlob)
+            linkTag.href = url
+            linkTag.click();
+        }
+        // funcao para ler o arquivo, convertendo para ArrayBuffer e armazena em result
+        function LerArquivo(file, done, fail) {
+            var reader = new FileReader;
+            reader.onload = function(evt) {
+                done(evt.target.result);
+            };
+            reader.onerror = function(evt) {
+                fail();
+            };
+            reader.readAsArrayBuffer(file);
+           
+        }
+        
+        // funcao acionada apos o usuario escolher o nome do arquivo imagem, armazenando a saida na variavel dados que é uma array de inteiros com 8 bits
+        var leitura = document.getElementById("arquivo");
+        leitura.onchange = function() {
+            if (this.files.length === 1) {
+                LerArquivo(this.files[0], function(resposta) {
+                     dados=new Uint8Array(resposta);
+                }, function() {
+                     response.value = "Falha ao ler o arquivo";
+                });
+            }
+        };
+        // funcao acionada apos usuario escolher nome da imagem para obter a mensagem secreta embutida
+        var leitura2 = document.getElementById("arquivo2");
+        leitura2.onchange = function() {
+            if (this.files.length === 1) {
+                LerArquivo(this.files[0], function(resposta) {
+                     dados2=new Uint8Array(resposta);
+                }, function() {
+                     txtsecreta.value = "Falha ao ler o arquivo";
+                });
+            }
+        };
+
+    </script>
+</body>
+</html>
